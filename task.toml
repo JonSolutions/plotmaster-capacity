@@ -1,0 +1,41 @@
+schema_version = "1.1"
+
+[task]
+name = "plotmaster/capacity-logic-defects"
+description = "PlotMaster is a community garden plot allocation tool whose square-footage and fertilizer-cost logic don't actually hold up. A crop that exactly fills a bed's remaining square footage is rejected, because the comparison used should treat filling the space exactly as valid, not as exceeding it. Five crops at $19.99 in fertilizer each drop a cent because the total is computed with Math.floor instead of proper rounding, and floating-point representation can land just under the intended integer. A harvested crop keeps counting toward a bed's used square footage instead of being excluded once it's harvested, deleting a garden bed silently does nothing because the route compares a string ID against a numeric one, harvesting a crop through the UI doesn't refresh the available square footage until the page is manually reloaded even though the harvest succeeds on the backend, rapidly double-clicking a Plant button creates the same crop twice, and the Garden Beds and Plant Catalog panels stack vertically instead of side-by-side because the dashboard grid is missing its column template."
+authors = [{ name = "Morgan Ellis" }]
+keywords = ["react", "express", "allocation", "full-stack", "boundary-condition", "floating-point", "layout", "race-condition"]
+
+[metadata]
+category = "bug-fix"
+task_family = "full-stack-defect-bundle"
+source_repo = "plotmaster"
+base_commit = "ff9996af6dfb4073b58239e2ac0ce6921ef314de"
+fail_to_pass_count = 7
+pass_to_pass_count = 2
+skipped_meta_files = []
+
+[verifier]
+timeout_sec = 600.0
+user = "root"
+
+[verifier.env]
+
+[agent]
+timeout_sec = 1800.0
+user = "root"
+
+[solution]
+
+[solution.env]
+
+[environment]
+build_timeout_sec = 1200.0
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
+gpus = 0
+gpu_types = []
+allow_internet = true
+
+[environment.env]

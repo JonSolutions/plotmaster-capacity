@@ -1,0 +1,107 @@
+diff --git a/backend/server.js b/backend/server.js
+index cf829d3..0039aa2 100644
+--- a/backend/server.js
++++ b/backend/server.js
+@@ -15,17 +15,20 @@ function findBed(id) {
+   return beds.find((b) => b.id === id) || null;
+ }
+ 
++/**
++ * Enrich a bed with its used/available square footage and estimated
++ * fertilizer cost, computed from its active (non-harvested) crops.
++ */
+ function enrichBed(bed) {
++  const active = bed.crops.filter((c) => !c.harvested);
+   let usedArea = 0;
+   let rawFertCost = 0;
+-  bed.crops.forEach((crop) => {
++  active.forEach((crop) => {
+     usedArea += crop.areaSqFt;
+-    if (!crop.harvested) {
+-      rawFertCost += crop.fertCost;
+-    }
++    rawFertCost += crop.fertCost;
+   });
+-  const estFertilizerCost = Math.floor(rawFertCost * 100) / 100;
+-  return { ...bed, usedArea, estFertilizerCost, availableArea: bed.totalArea - usedArea, crops: bed.crops.filter((c) => !c.harvested) };
++  const estFertilizerCost = Math.round(rawFertCost * 100) / 100;
++  return { ...bed, usedArea, estFertilizerCost, availableArea: bed.totalArea - usedArea, crops: active };
+ }
+ 
+ app.get('/api/health', (req, res) => {
+@@ -48,7 +51,7 @@ app.post('/api/beds', (req, res) => {
+ });
+ 
+ app.delete('/api/beds/:id', (req, res) => {
+-  const id = req.params.id;
++  const id = Number(req.params.id);
+   const index = beds.findIndex((b) => b.id === id);
+   if (index === -1) {
+     return res.status(404).json({ error: `no bed with id ${id}` });
+@@ -74,7 +77,9 @@ app.post('/api/beds/:id/plant', (req, res) => {
+   const usedArea = activeCrops.reduce((sum, c) => sum + c.areaSqFt, 0);
+   const available = bed.totalArea - usedArea;
+ 
+-  if (areaSqFt >= available) {
++  // A crop that exactly fills the remaining space must be accepted --
++  // only a crop that would exceed the available area should be rejected.
++  if (areaSqFt > available) {
+     return res.status(400).json({ error: 'not enough area available in this bed' });
+   }
+ 
+diff --git a/frontend/src/App.css b/frontend/src/App.css
+index 1b9d270..4e12660 100644
+--- a/frontend/src/App.css
++++ b/frontend/src/App.css
+@@ -35,6 +35,7 @@ body {
+ 
+ .dashboard-grid {
+   display: grid;
++  grid-template-columns: 1fr 1fr;
+   gap: 24px;
+ }
+ 
+diff --git a/frontend/src/App.js b/frontend/src/App.js
+index b26ca9e..544bcb1 100644
+--- a/frontend/src/App.js
++++ b/frontend/src/App.js
+@@ -1,4 +1,4 @@
+-import React, { useCallback, useEffect, useState } from 'react';
++import React, { useCallback, useEffect, useRef, useState } from 'react';
+ import * as api from './api';
+ import './App.css';
+ 
+@@ -14,6 +14,7 @@ export default function App() {
+   const [form, setForm] = useState({ name: '', totalArea: '' });
+   const [selectedBed, setSelectedBed] = useState('');
+   const [error, setError] = useState('');
++  const isPlantingRef = useRef(false);
+ 
+   const fetchBeds = useCallback(async () => {
+     setBeds(await api.getBeds());
+@@ -51,11 +52,15 @@ export default function App() {
+       setError('Select a bed first');
+       return;
+     }
++    if (isPlantingRef.current) return;
++    isPlantingRef.current = true;
+     try {
+       await api.plantCrop(selectedBed, cropData);
+       await fetchBeds();
+     } catch (err) {
+       setError(err.message);
++    } finally {
++      isPlantingRef.current = false;
+     }
+   }
+ 
+@@ -63,6 +68,9 @@ export default function App() {
+     setError('');
+     try {
+       await api.harvestCrop(bedId, cropId);
++      // Harvesting changes both the used area and the fertilizer cost
++      // display, so the whole bed list is refreshed after it.
++      await fetchBeds();
+     } catch (err) {
+       setError(err.message);
+     }
